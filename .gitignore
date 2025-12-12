@@ -47,6 +47,9 @@ htmlcov/
 *.iws
 out/
 
+# Claude Code
+.claude/
+
 # OS files
 .DS_Store
 Thumbs.db
