@@ -11,6 +11,7 @@ from typing import Optional
 import requests
 
 from emoji_bulk_migrator.models import Emoji, SlackConfig
+from emoji_bulk_migrator.utils import detect_content_type
 
 logger = logging.getLogger(__name__)
 
@@ -114,15 +115,16 @@ class SlackHttpHandler:
 
     def download_emoji(self, url: str) -> bytes:
         """Download an emoji image from the given URL.
-        
+
         Args:
             url: The URL of the emoji image.
-            
+
         Returns:
             The raw image bytes.
         """
         # Emoji images are on CDN, no auth needed
-        response = requests.get(url, timeout=30)
+        # Use session for connection pooling
+        response = self._session.get(url, timeout=30)
         response.raise_for_status()
         return response.content
 
@@ -163,7 +165,7 @@ class SlackHttpHandler:
         }
         
         for attempt in range(max_retries):
-            response = self._session.post(url, data=data, files=files)
+            response = self._session.post(url, data=data, files=files, timeout=30)
             
             # Handle rate limiting
             if response.status_code == 429:
@@ -183,25 +185,3 @@ class SlackHttpHandler:
             return
         
         raise Exception(f"Failed to upload {name} after {max_retries} retries")
-
-
-def detect_content_type(filename: str) -> str:
-    """Detect content type from filename extension.
-    
-    Args:
-        filename: The filename with extension.
-        
-    Returns:
-        MIME type string.
-    """
-    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
-    
-    type_map = {
-        "png": "image/png",
-        "gif": "image/gif",
-        "jpg": "image/jpeg",
-        "jpeg": "image/jpeg",
-        "webp": "image/webp",
-    }
-    
-    return type_map.get(ext, "image/png")

@@ -12,21 +12,9 @@ from emoji_bulk_migrator.models import Emoji, SyncResult
 from emoji_bulk_migrator.protocols import StorageHandler
 from emoji_bulk_migrator.async_slack import AsyncSlackHandler
 from emoji_bulk_migrator.sync import compute_emojis_to_download, compute_emojis_to_upload, sanitise_filename
+from emoji_bulk_migrator.utils import detect_content_type
 
 logger = logging.getLogger(__name__)
-
-
-def detect_content_type(filename: str) -> str:
-    """Detect content type from filename extension."""
-    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
-    type_map = {
-        "png": "image/png",
-        "gif": "image/gif",
-        "jpg": "image/jpeg",
-        "jpeg": "image/jpeg",
-        "webp": "image/webp",
-    }
-    return type_map.get(ext, "image/png")
 
 
 async def async_download_emojis(
@@ -70,9 +58,9 @@ async def async_download_emojis(
     
     # Progress wrapper
     async def on_progress(completed: int, total: int):
-        if progress_callback and completed <= len(to_download):
+        if progress_callback and to_download and 0 < completed <= len(to_download):
             # Get the emoji name for the most recently completed
-            emoji = to_download[completed - 1] if completed > 0 else to_download[0]
+            emoji = to_download[completed - 1]
             await progress_callback(emoji.name, completed, total)
     
     # Download all concurrently
@@ -141,8 +129,8 @@ async def async_upload_emojis(
     
     # Progress wrapper
     async def on_progress(completed: int, total: int):
-        if progress_callback and completed <= len(to_upload):
-            name = upload_items[completed - 1][0] if completed > 0 else upload_items[0][0]
+        if progress_callback and upload_items and 0 < completed <= len(upload_items):
+            name = upload_items[completed - 1][0]
             await progress_callback(name, completed, total)
     
     # Upload all concurrently

@@ -5,7 +5,7 @@ Provides concurrent emoji downloads/uploads with configurable throttling.
 
 import asyncio
 import logging
-from typing import Optional
+from typing import Callable, Optional
 
 import aiohttp
 
@@ -129,7 +129,7 @@ class AsyncSlackHandler:
     async def _download_with_retry(self, url: str) -> bytes:
         """Download with exponential backoff retry."""
         last_error = None
-        
+
         for attempt in range(self._retry_attempts):
             try:
                 async with aiohttp.ClientSession() as session:
@@ -140,23 +140,24 @@ class AsyncSlackHandler:
                             logger.warning(f"Rate limited, waiting {retry_after}s...")
                             await asyncio.sleep(retry_after)
                             continue
-                        
+
                         response.raise_for_status()
                         return await response.read()
-                        
-            except Exception as e:
+
+            except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+                # Handle network/HTTP errors
                 last_error = e
                 if attempt < self._retry_attempts - 1:
                     delay = self._retry_delay * (2 ** attempt)
                     logger.debug(f"Retry {attempt + 1}/{self._retry_attempts} after {delay}s: {e}")
                     await asyncio.sleep(delay)
-        
+
         raise last_error or Exception(f"Failed to download {url}")
 
     async def download_many(
         self,
         urls: list[str],
-        progress_callback: Optional[callable] = None,
+        progress_callback: Optional[Callable] = None,
     ) -> list[tuple[str, bytes | Exception]]:
         """Download multiple emojis concurrently.
         
@@ -176,13 +177,14 @@ class AsyncSlackHandler:
             try:
                 content = await self.download_emoji(url)
                 result = (url, content)
-            except Exception as e:
+            except (aiohttp.ClientError, asyncio.TimeoutError, Exception) as e:
+                # Catch any download errors and return them
                 result = (url, e)
-            
+
             completed += 1
             if progress_callback:
                 await progress_callback(completed, total)
-            
+
             return result
         
         # Create tasks for all downloads
@@ -219,7 +221,7 @@ class AsyncSlackHandler:
     ) -> None:
         """Upload with exponential backoff retry."""
         url = f"{self._base_url}{EMOJI_ADD_ENDPOINT}"
-        
+
         ext_map = {
             "image/png": "png",
             "image/gif": "gif",
@@ -227,9 +229,9 @@ class AsyncSlackHandler:
             "image/webp": "webp",
         }
         ext = ext_map.get(content_type, "png")
-        
+
         last_error = None
-        
+
         for attempt in range(self._retry_attempts):
             try:
                 form_data = aiohttp.FormData()
@@ -242,7 +244,7 @@ class AsyncSlackHandler:
                     filename=f"{name}.{ext}",
                     content_type=content_type,
                 )
-                
+
                 async with aiohttp.ClientSession(headers=self._get_headers()) as session:
                     async with session.post(url, data=form_data) as response:
                         if response.status == 429:
@@ -250,29 +252,30 @@ class AsyncSlackHandler:
                             logger.warning(f"Rate limited uploading {name}, waiting {retry_after}s...")
                             await asyncio.sleep(retry_after)
                             continue
-                        
+
                         response.raise_for_status()
                         result = await response.json()
-                        
+
                         if not result.get("ok"):
                             error = result.get("error", "unknown")
                             raise Exception(f"Upload failed: {error}")
-                        
+
                         return
-                        
-            except Exception as e:
+
+            except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+                # Handle network/HTTP errors
                 last_error = e
                 if attempt < self._retry_attempts - 1:
                     delay = self._retry_delay * (2 ** attempt)
                     logger.debug(f"Retry upload {attempt + 1}/{self._retry_attempts}: {e}")
                     await asyncio.sleep(delay)
-        
+
         raise last_error or Exception(f"Failed to upload {name}")
 
     async def upload_many(
         self,
         items: list[tuple[str, bytes, str]],
-        progress_callback: Optional[callable] = None,
+        progress_callback: Optional[Callable] = None,
     ) -> list[tuple[str, Exception | None]]:
         """Upload multiple emojis concurrently.
         
@@ -292,13 +295,14 @@ class AsyncSlackHandler:
             try:
                 await self.upload_emoji(name, data, ctype)
                 result = (name, None)
-            except Exception as e:
+            except (aiohttp.ClientError, asyncio.TimeoutError, Exception) as e:
+                # Catch any upload errors and return them
                 result = (name, e)
-            
+
             completed += 1
             if progress_callback:
                 await progress_callback(completed, total)
-            
+
             return result
         
         tasks = [upload_one(name, data, ctype) for name, data, ctype in items]
