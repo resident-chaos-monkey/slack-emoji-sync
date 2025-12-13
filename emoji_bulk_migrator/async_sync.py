@@ -11,7 +11,7 @@ from typing import Callable, Optional, Awaitable
 from emoji_bulk_migrator.models import Emoji, SyncResult
 from emoji_bulk_migrator.protocols import StorageHandler
 from emoji_bulk_migrator.async_slack import AsyncSlackHandler
-from emoji_bulk_migrator.sync import compute_emojis_to_download, compute_emojis_to_upload, sanitize_filename
+from emoji_bulk_migrator.sync import compute_emojis_to_download, compute_emojis_to_upload, sanitise_filename
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +88,7 @@ async def async_download_emojis(
             result.errors.append(error_msg)
             logger.error(error_msg)
         else:
-            filename = sanitize_filename(emoji.filename)
+            filename = sanitise_filename(emoji.filename)
             storage_handler.write_file(filename, content_or_error)
             result.processed += 1
             logger.debug(f"Downloaded: {emoji.name}")

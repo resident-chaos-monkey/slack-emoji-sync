@@ -42,7 +42,7 @@ from emoji_bulk_migrator.sync import (
     download_emojis,
     upload_emojis,
     sync_emojis,
-    sanitize_filename,
+    sanitise_filename,
     detect_content_type,
 )
 from emoji_bulk_migrator.async_slack import AsyncSlackHandler
@@ -73,7 +73,7 @@ __all__ = [
     "download_emojis",
     "upload_emojis",
     "sync_emojis",
-    "sanitize_filename",
+    "sanitise_filename",
     "detect_content_type",
     # Async
     "AsyncSlackHandler",

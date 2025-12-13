@@ -30,7 +30,7 @@ def detect_content_type(filename: str) -> str:
 INVALID_FILENAME_CHARS = re.compile(r'[:|;]')
 
 
-def sanitize_filename(filename: str) -> str:
+def sanitise_filename(filename: str) -> str:
     """Sanitize a filename by replacing invalid characters.
     
     Args:
@@ -57,11 +57,11 @@ def compute_emojis_to_download(
     Returns:
         List of emojis that need to be downloaded.
     """
-    local_set = {sanitize_filename(f) for f in local_files}
+    local_set = {sanitise_filename(f) for f in local_files}
     
     to_download = []
     for emoji in remote_emojis:
-        sanitized = sanitize_filename(emoji.filename)
+        sanitized = sanitise_filename(emoji.filename)
         if sanitized not in local_set:
             to_download.append(emoji)
     
@@ -136,7 +136,7 @@ def download_emojis(
             logger.debug(f"Downloading {emoji.name}...")
             content = api_handler.download_emoji(emoji.url)
             
-            filename = sanitize_filename(emoji.filename)
+            filename = sanitise_filename(emoji.filename)
             storage_handler.write_file(filename, content)
             
             result.processed += 1

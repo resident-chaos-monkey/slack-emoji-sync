@@ -3,7 +3,7 @@
 import pytest
 from emoji_bulk_migrator.models import Emoji, SyncResult
 from emoji_bulk_migrator.sync import (
-    sanitize_filename,
+    sanitise_filename,
     compute_emojis_to_download,
     compute_emojis_to_upload,
 )
@@ -14,23 +14,23 @@ class TestSanitizeFilename:
 
     def test_no_special_chars(self):
         """Test filename with no special characters."""
-        assert sanitize_filename("emoji.png") == "emoji.png"
+        assert sanitise_filename("emoji.png") == "emoji.png"
 
     def test_with_colon(self):
         """Test filename with colon."""
-        assert sanitize_filename("emoji:name.png") == "emoji_name.png"
+        assert sanitise_filename("emoji:name.png") == "emoji_name.png"
 
     def test_with_pipe(self):
         """Test filename with pipe (included in invalid chars)."""
-        assert sanitize_filename("emoji|name.png") == "emoji_name.png"
+        assert sanitise_filename("emoji|name.png") == "emoji_name.png"
 
     def test_with_semicolon(self):
         """Test filename with semicolon."""
-        assert sanitize_filename("emoji;name.png") == "emoji_name.png"
+        assert sanitise_filename("emoji;name.png") == "emoji_name.png"
 
     def test_multiple_special_chars(self):
         """Test filename with multiple special characters."""
-        assert sanitize_filename("a:b;c:d.gif") == "a_b_c_d.gif"
+        assert sanitise_filename("a:b;c:d.gif") == "a_b_c_d.gif"
 
 
 class TestComputeEmojisToDownload:
