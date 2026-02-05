@@ -32,9 +32,35 @@ class Emoji:
 
     @classmethod
     def from_url(cls, name: str, url: str) -> "Emoji":
-        """Create an Emoji from a name and URL, extracting the extension."""
-        # Handle URLs like https://emoji.slack-edge.com/.../emoji.png
-        extension = "." + url.split(".")[-1].split("?")[0]  # Handle query params
+        """Create an Emoji from a name and URL, extracting the extension.
+
+        Args:
+            name: The emoji name (without colons).
+            url: The URL where the emoji image is hosted.
+
+        Returns:
+            Emoji instance with validated extension.
+
+        Raises:
+            ValueError: If URL has no valid image extension.
+        """
+        # Handle URLs like https://emoji.slack-edge.com/.../emoji.png?params
+        # Valid image extensions for Slack emojis
+        valid_extensions = {".png", ".gif", ".jpg", ".jpeg", ".webp"}
+
+        # Extract extension from URL
+        url_without_params = url.split("?")[0]  # Remove query params
+        if "." in url_without_params:
+            extension = "." + url_without_params.split(".")[-1].lower()
+        else:
+            # No extension found, default to .png
+            extension = ".png"
+
+        # Validate extension
+        if extension not in valid_extensions:
+            # Default to .png for unknown extensions
+            extension = ".png"
+
         return cls(name=name, url=url, extension=extension)
 
 

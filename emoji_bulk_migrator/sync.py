@@ -10,36 +10,46 @@ from typing import Callable
 
 from emoji_bulk_migrator.models import Emoji, SyncResult
 from emoji_bulk_migrator.protocols import SlackApiHandler, StorageHandler
+from emoji_bulk_migrator.utils import detect_content_type
 
 logger = logging.getLogger(__name__)
 
+# Characters that are invalid in filenames across platforms
+# Includes Windows reserved chars: < > : " / \ | ? *
+# Includes Unix/Mac reserved: / null
+# Plus problematic chars: ; (path separator on some systems)
+INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00;]')
 
-def detect_content_type(filename: str) -> str:
-    """Detect content type from filename extension."""
-    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
-    type_map = {
-        "png": "image/png",
-        "gif": "image/gif",
-        "jpg": "image/jpeg",
-        "jpeg": "image/jpeg",
-        "webp": "image/webp",
-    }
-    return type_map.get(ext, "image/png")
-
-# Characters that are invalid in filenames
-INVALID_FILENAME_CHARS = re.compile(r'[:|;]')
+# Maximum filename length (most filesystems support 255 bytes)
+MAX_FILENAME_LENGTH = 255
 
 
 def sanitise_filename(filename: str) -> str:
-    """Sanitize a filename by replacing invalid characters.
-    
+    """Sanitize a filename by replacing invalid characters and limiting length.
+
+    Handles cross-platform filename restrictions for Windows, Unix, and Mac.
+
     Args:
         filename: The original filename.
-        
+
     Returns:
-        Sanitized filename with invalid chars replaced by underscores.
+        Sanitized filename with invalid chars replaced by underscores
+        and length limited to filesystem constraints.
     """
-    return INVALID_FILENAME_CHARS.sub('_', filename)
+    # Replace invalid characters with underscores
+    sanitized = INVALID_FILENAME_CHARS.sub('_', filename)
+
+    # Truncate if too long (keep extension if present)
+    if len(sanitized) > MAX_FILENAME_LENGTH:
+        if '.' in sanitized:
+            name, ext = sanitized.rsplit('.', 1)
+            # Reserve space for extension plus dot
+            max_name_length = MAX_FILENAME_LENGTH - len(ext) - 1
+            sanitized = name[:max_name_length] + '.' + ext
+        else:
+            sanitized = sanitized[:MAX_FILENAME_LENGTH]
+
+    return sanitized
 
 
 def compute_emojis_to_download(
@@ -135,14 +145,21 @@ def download_emojis(
         try:
             logger.debug(f"Downloading {emoji.name}...")
             content = api_handler.download_emoji(emoji.url)
-            
+
             filename = sanitise_filename(emoji.filename)
             storage_handler.write_file(filename, content)
-            
+
             result.processed += 1
             logger.info(f"Downloaded: {emoji.name}")
-            
+
+        except (OSError, IOError) as e:
+            # Handle file system errors (permissions, disk full, etc.)
+            result.failed += 1
+            error_msg = f"Failed to download {emoji.name} (storage error): {e}"
+            result.errors.append(error_msg)
+            logger.error(error_msg)
         except Exception as e:
+            # Handle API/network errors from handler
             result.failed += 1
             error_msg = f"Failed to download {emoji.name}: {e}"
             result.errors.append(error_msg)
@@ -194,13 +211,20 @@ def upload_emojis(
             logger.debug(f"Uploading {name}...")
             content = storage_handler.read_file(filename)
             content_type = detect_content_type(filename)
-            
+
             api_handler.upload_emoji(name, content, content_type)
-            
+
             result.processed += 1
             logger.info(f"Uploaded: {name}")
-            
+
+        except (OSError, IOError, FileNotFoundError) as e:
+            # Handle file system errors
+            result.failed += 1
+            error_msg = f"Failed to upload {name} (file read error): {e}"
+            result.errors.append(error_msg)
+            logger.error(error_msg)
         except Exception as e:
+            # Handle API/network errors from handler
             result.failed += 1
             error_msg = f"Failed to upload {name}: {e}"
             result.errors.append(error_msg)

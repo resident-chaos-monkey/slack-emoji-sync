@@ -6,7 +6,8 @@ import requests
 
 from emoji_bulk_migrator.models import Emoji, SlackConfig
 from emoji_bulk_migrator.slack_web_api import SlackWebApiHandler
-from emoji_bulk_migrator.slack_http import SlackHttpHandler, detect_content_type
+from emoji_bulk_migrator.slack_http import SlackHttpHandler
+from emoji_bulk_migrator.utils import detect_content_type
 
 
 class TestSlackWebApiHandler:
@@ -165,14 +166,14 @@ class TestSlackHttpHandler:
 
     def test_download_emoji_success(self, handler):
         """Test downloading an emoji."""
-        with patch('emoji_bulk_migrator.slack_http.requests.get') as mock_get:
-            mock_response = Mock()
-            mock_response.content = b"image data"
-            mock_get.return_value = mock_response
-            
-            result = handler.download_emoji("https://example.com/emoji.png")
-            
-            assert result == b"image data"
+        mock_response = Mock()
+        mock_response.content = b"image data"
+        handler._session.get = Mock(return_value=mock_response)
+
+        result = handler.download_emoji("https://example.com/emoji.png")
+
+        assert result == b"image data"
+        handler._session.get.assert_called_once_with("https://example.com/emoji.png", timeout=30)
 
 
 class TestDetectContentType:
